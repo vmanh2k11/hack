@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APP & SCRIPT</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #070a10;
+      color: #f1f5f9;
+      padding: 16px;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    @keyframes rainbowFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Viền 7 sắc chạy quanh khung */
+    .rgb-frame {
+      position: relative;
+      border-radius: 14px;
+      background: #0d1320;
+      z-index: 1;
+    }
+    .rgb-frame::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 16px;
+      background: linear-gradient(
+        90deg,
+        #ff0000,
+        #ff7f00,
+        #ffff00,
+        #00ff00,
+        #00bfff,
+        #4b0082,
+        #ee82ee,
+        #ff0000
+      );
+      background-size: 300% 300%;
+      animation: rainbowFlow 4s linear infinite;
+      z-index: -2;
+    }
+    .rgb-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: #0d1320;
+      z-index: -1;
+    }
+
+    /* Thanh trạng thái & nút Admin trên cùng */
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .admin-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #0d1320;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .admin-btn.unlocked {
+      background: rgba(218, 37, 29, 0.22);
+      border-color: #ffcd00;
+      color: #ffcd00;
+    }
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .dot.on {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    /* Thanh trên: 2 nút APP / SCRIPT + nút + */
+    .top-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .choice-btn {
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: 1px solid #24324d;
+      background: #090e18;
+      color: #94a3b8;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.14s ease;
+    }
+    .choice-btn.active.app-mode {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+    .choice-btn.active.script-mode {
+      background: linear-gradient(135deg, #da251d, #991b1b);
+      color: #ffcd00;
+      border-color: #ffcd00;
+    }
+    .pill-cnt {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+    }
+    .plus-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 11px;
+      border: 1px solid #ffcd00;
+      background: #161f33;
+      color: #ffcd00;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .plus-btn:hover { background: #1e293b; }
+
+    /* Khung tổng hợp bên dưới 2 nút */
+    .vault-panel {
+      padding: 14px;
+      min-height: 360px;
+    }
+
+    /* Danh sách APK */
+    .apk-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #080c15;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+    }
+    .apk-name { font-size: 15px; font-weight: 700; color: #38bdf8; word-break: break-word; }
+    .apk-sub { font-size: 12px; color: #64748b; margin-top: 3px; word-break: break-all; }
+
+    /* Danh sách Script: bấm vào tên hiện code */
+    .script-item {
+      margin-bottom: 10px;
+      background: #080c15;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .script-head {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .script-head:hover { background: #11192b; }
+    .script-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      word-break: break-word;
+    }
+    .arrow { color: #ffcd00; font-size: 12px; }
+    .script-drawer {
+      display: none;
+      padding: 12px 14px 14px;
+      border-top: 1px solid #1e293b;
+      background: #05080f;
+    }
+    .script-drawer.open { display: block; }
+    pre.code-view {
+      margin: 0 0 10px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #0b111e;
+      border: 1px solid #1e2d4a;
+      color: #86efac;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-dl { background: #0284c7; color: #fff; }
+    .btn-copy { background: #2563eb; color: #fff; }
+    .btn-del { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .empty { text-align: center; color: #64748b; padding: 60px 14px; font-size: 14px; }
+
+    /* Modal thêm mới & Modal Admin */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .backdrop.show { display: flex; }
+    .modal {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      background: #0f1624;
+      border-radius: 14px;
+      padding: 16px;
+      z-index: 1;
+    }
+    .modal::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 16px;
+      background: linear-gradient(
+        90deg,
+        #ff0000,
+        #ff7f00,
+        #ffff00,
+        #00ff00,
+        #00bfff,
+        #4b0082,
+        #ee82ee,
+        #ff0000
+      );
+      background-size: 300% 300%;
+      animation: rainbowFlow 4s linear infinite;
+      z-index: -2;
+    }
+    .modal::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: #0f1624;
+      z-index: -1;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; margin: 0 0 12px; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid #26344e;
+      background: #070a10;
+      color: #f8fafc;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    textarea {
+      min-height: 150px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      resize: vertical;
+    }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+    .btn-cancel { background: #1e293b; color: #cbd5e1; padding: 9px 14px; }
+    .btn-save { background: #da251d; color: #ffcd00; border: 1px solid #ffcd00; padding: 9px 16px; }
+    .err-msg { color: #f87171; font-size: 12px; margin: -4px 0 10px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="status-row">
+      <button id="adminToggleBtn" class="admin-btn" type="button">🔒 Admin</button>
+      <div class="sync-bar">
+        <span id="syncDot" class="dot"></span>
+        <span id="syncText">Offline</span>
+      </div>
+    </div>
+
+    <!-- 2 NÚT CHỌN + NÚT + -->
+    <div class="top-switch rgb-frame">
+      <button id="btnSelectApp" class="choice-btn app-mode" type="button">
+        <span>APP</span>
+        <span id="cntApp" class="pill-cnt">0</span>
+      </button>
+      <button id="btnSelectScript" class="choice-btn script-mode active" type="button">
+        <span>SCRIPT</span>
+        <span id="cntScript" class="pill-cnt">0</span>
+      </button>
+      <button id="btnAdd" class="plus-btn" type="button" title="Thêm mới">+</button>
+    </div>
+
+    <!-- KHUNG TỔNG HỢP BÊN DƯỚI 2 NÚT -->
+    <div class="vault-panel rgb-frame">
+      <div id="panelScript"></div>
+      <div id="panelApp" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM APP HOẶC SCRIPT -->
+  <div id="backdrop" class="backdrop">
+    <div class="modal">
+      <h3 id="modalTitle" class="modal-title">Thêm Script</h3>
+
+      <div id="fieldsScript">
+        <input id="inScriptName" type="text" placeholder="Đặt tên Script..." />
+        <textarea id="inScriptCode" placeholder="Ghi code bên dưới..."></textarea>
+      </div>
+
+      <div id="fieldsApp" style="display:none;">
+        <input id="inAppName" type="text" placeholder="Đặt tên App..." />
+        <input id="inAppFile" type="file" accept=".apk,application/vnd.android.package-archive" />
+      </div>
+
+      <div class="modal-foot">
+        <button id="btnCancel" class="btn btn-cancel" type="button">Hủy</button>
+        <button id="btnSave" class="btn btn-save" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ĐĂNG NHẬP QUYỀN ADMIN -->
+  <div id="adminBackdrop" class="backdrop">
+    <div class="modal" style="max-width:360px;">
+      <h3 class="modal-title" style="color:#ffcd00;">Xác nhận quyền Admin</h3>
+      <input id="inAdminPass" type="password" placeholder="Nhập mật khẩu Admin..." />
+      <div id="adminErr" class="err-msg">Sai mật khẩu Admin!</div>
+      <div class="modal-foot">
+        <button id="btnAdminCancel" class="btn btn-cancel" type="button">Hủy</button>
+        <button id="btnAdminLogin" class="btn btn-save" type="button">Mở khóa xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CẤU HÌNH FIREBASE & MẬT KHẨU QUYỀN ADMIN (CHỈ ĐỂ MỞ KHÓA NÚT XÓA)
+  const FIREBASE_DB_URL = "https://goc-bi-mat-default-rtdb.firebaseio.com";
+const ROOM_ID = "vmanh2k11";
+const ADMIN_PASS = "vmanh2k11";
+    // =========================================================================
+
+    const SCRIPTS_STORAGE = "vault_tab_scripts_v1";
+    let currentTab = "script";
+    let isAdmin = false;
+    let scripts = JSON.parse(localStorage.getItem(SCRIPTS_STORAGE) || "[]");
+    let apks = [];
+    let openedScriptIds = new Set();
+
+    const adminToggleBtn = document.getElementById("adminToggleBtn");
+    const adminBackdrop = document.getElementById("adminBackdrop");
+    const inAdminPass = document.getElementById("inAdminPass");
+    const adminErr = document.getElementById("adminErr");
+
+    const btnSelectApp = document.getElementById("btnSelectApp");
+    const btnSelectScript = document.getElementById("btnSelectScript");
+    const panelScript = document.getElementById("panelScript");
+    const panelApp = document.getElementById("panelApp");
+    const cntApp = document.getElementById("cntApp");
+    const cntScript = document.getElementById("cntScript");
+    const syncDot = document.getElementById("syncDot");
+    const syncText = document.getElementById("syncText");
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function updateAdminUI() {
+      if (isAdmin) {
+        adminToggleBtn.classList.add("unlocked");
+        adminToggleBtn.textContent = "🔓 Admin (Đang mở xóa)";
+      } else {
+        adminToggleBtn.classList.remove("unlocked");
+        adminToggleBtn.textContent = "🔒 Admin";
+      }
+      renderScripts();
+      renderApks();
+    }
+
+    adminToggleBtn.onclick = () => {
+      if (isAdmin) {
+        isAdmin = false;
+        updateAdminUI();
+        return;
+      }
+      adminErr.style.display = "none";
+      inAdminPass.value = "";
+      adminBackdrop.classList.add("show");
+      setTimeout(() => inAdminPass.focus(), 50);
+    };
+
+    function tryAdminUnlock() {
+      if (inAdminPass.value === ADMIN_PASS) {
+        isAdmin = true;
+        adminBackdrop.classList.remove("show");
+        updateAdminUI();
+      } else {
+        adminErr.style.display = "block";
+      }
+    }
+
+    document.getElementById("btnAdminLogin").onclick = tryAdminUnlock;
+    inAdminPass.onkeydown = (e) => { if (e.key === "Enter") tryAdminUnlock(); };
+    document.getElementById("btnAdminCancel").onclick = () => adminBackdrop.classList.remove("show");
+    adminBackdrop.onclick = (e) => { if (e.target === adminBackdrop) adminBackdrop.classList.remove("show"); };
+
+    function switchTab(tab) {
+      currentTab = tab;
+      if (tab === "script") {
+        btnSelectScript.classList.add("active");
+        btnSelectApp.classList.remove("active");
+        panelScript.style.display = "block";
+        panelApp.style.display = "none";
+      } else {
+        btnSelectApp.classList.add("active");
+        btnSelectScript.classList.remove("active");
+        panelApp.style.display = "block";
+        panelScript.style.display = "none";
+      }
+    }
+
+    btnSelectScript.onclick = () => switchTab("script");
+    btnSelectApp.onclick = () => switchTab("app");
+
+    // --- FIREBASE ĐỒNG BỘ SCRIPT ---
+    function dbUrl() {
+      const base = FIREBASE_DB_URL.trim().replace(/\/+$/, "");
+      return `${base}/vault_tabs/${ROOM_ID}/scripts.json`;
+    }
+
+    async function pushScripts() {
+      localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
+      if (!FIREBASE_DB_URL.trim()) return;
+      try {
+        await fetch(dbUrl(), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(scripts)
+        });
+        syncDot.classList.add("on");
+        syncText.textContent = "Online";
+      } catch {
+        syncDot.classList.remove("on");
+        syncText.textContent = "Lỗi Firebase";
+      }
+    }
+
+    async function pullScripts() {
+      if (!FIREBASE_DB_URL.trim()) return;
+      try {
+        const res = await fetch(dbUrl());
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          scripts = data;
+          localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
+          renderScripts();
+        }
+        syncDot.classList.add("on");
+        syncText.textContent = "Online";
+      } catch {
+        syncDot.classList.remove("on");
+        syncText.textContent = "Lỗi Firebase";
+      }
+    }
+
+    // --- INDEXEDDB LƯU FILE APK ---
+    function openApkDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("VaultTabApkDB", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("files", { keyPath: "id" });
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadApks() {
+      const db = await openApkDb();
+      return new Promise((resolve) => {
+        const tx = db.transaction("files", "readonly");
+        const req = tx.objectStore("files").getAll();
+        req.onsuccess = () => {
+          apks = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
+          resolve();
+        };
+      });
+    }
+
+    function renderScripts() {
+      cntScript.textContent = scripts.length;
+      if (scripts.length === 0) {
+        panelScript.innerHTML = `<div class="empty">Chưa có Script nào. Bấm + để thêm.</div>`;
+        return;
+      }
+      panelScript.innerHTML = scripts.map(item => {
+        const open = openedScriptIds.has(item.id);
+        const delBtn = isAdmin
+          ? `<button class="btn btn-del" type="button" onclick="event.stopPropagation(); deleteScript('${item.id}')">Xóa</button>`
+          : "";
+        return `
+          <div class="script-item">
+            <div class="script-head" onclick="toggleScript('${item.id}')">
+              <div class="script-title">
+                <span class="arrow">${open ? "▼" : "▶"}</span>
+                <span>${escapeHtml(item.name)}</span>
+              </div>
+              ${delBtn}
+            </div>
+            <div class="script-drawer ${open ? "open" : ""}">
+              <pre class="code-view">${escapeHtml(item.code)}</pre>
+              <div style="display:flex; justify-content:flex-end;">
+                <button class="btn btn-copy" type="button" onclick="copyScript('${item.id}')">Copy Code</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderApks() {
+      cntApp.textContent = apks.length;
+      if (apks.length === 0) {
+        panelApp.innerHTML = `<div class="empty">Chưa có file APK nào. Bấm + để thêm.</div>`;
+        return;
+      }
+      panelApp.innerHTML = apks.map(item => {
+        const delBtn = isAdmin
+          ? `<button class="btn btn-del" type="button" onclick="deleteApk('${item.id}')">Xóa</button>`
+          : "";
+        return `
+          <div class="apk-item">
+            <div>
+              <div class="apk-name">${escapeHtml(item.name)}</div>
+              <div class="apk-sub">${escapeHtml(item.fileName)} • ${(item.size / (1024 * 1024)).toFixed(2)} MB</div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-dl" type="button" onclick="downloadApk('${item.id}')">Tải</button>
+              ${delBtn}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.toggleScript = function(id) {
+      if (openedScriptIds.has(id)) openedScriptIds.delete(id);
+      else openedScriptIds.add(id);
+      renderScripts();
+    };
+
+    window.copyScript = async function(id) {
+      const item = scripts.find(x => x.id === id);
+      if (!item) return;
+      await navigator.clipboard.writeText(item.code);
+    };
+
+    window.deleteScript = async function(id) {
+      if (!isAdmin) return;
+      scripts = scripts.filter(x => x.id !== id);
+      openedScriptIds.delete(id);
+      renderScripts();
+      await pushScripts();
+    };
+
+    window.downloadApk = function(id) {
+      const item = apks.find(x => x.id === id);
+      if (!item) return;
+      const url = URL.createObjectURL(item.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = item.fileName || (item.name + ".apk");
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.deleteApk = async function(id) {
+      if (!isAdmin) return;
+      const db = await openApkDb();
+      const tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").delete(id);
+      tx.oncomplete = async () => {
+        await loadApks();
+        renderApks();
+      };
+    };
+
+    // --- MODAL THÊM ---
+    const backdrop = document.getElementById("backdrop");
+    const modalTitle = document.getElementById("modalTitle");
+    const fieldsScript = document.getElementById("fieldsScript");
+    const fieldsApp = document.getElementById("fieldsApp");
+
+    document.getElementById("btnAdd").onclick = () => {
+      if (currentTab === "app") {
+        modalTitle.textContent = "Thêm App APK";
+        fieldsApp.style.display = "block";
+        fieldsScript.style.display = "none";
+      } else {
+        modalTitle.textContent = "Thêm Script";
+        fieldsScript.style.display = "block";
+        fieldsApp.style.display = "none";
+      }
+      backdrop.classList.add("show");
+    };
+
+    function closeModal() {
+      backdrop.classList.remove("show");
+    }
+
+    document.getElementById("btnCancel").onclick = closeModal;
+    backdrop.onclick = (e) => { if (e.target === backdrop) closeModal(); };
+
+    document.getElementById("btnSave").onclick = async () => {
+      if (currentTab === "app") {
+        const nameEl = document.getElementById("inAppName");
+        const fileEl = document.getElementById("inAppFile");
+        const file = fileEl.files[0];
+        if (!file) return;
+        const appName = nameEl.value.trim() || file.name.replace(/\.apk$/i, "");
+
+        const db = await openApkDb();
+        const tx = db.transaction("files", "readwrite");
+        tx.objectStore("files").put({
+          id: "apk_" + Date.now(),
+          name: appName,
+          fileName: file.name,
+          size: file.size,
+          blob: file,
+          createdAt: Date.now()
+        });
+        tx.oncomplete = async () => {
+          nameEl.value = "";
+          fileEl.value = "";
+          closeModal();
+          await loadApks();
+          renderApks();
+        };
+      } else {
+        const nameEl = document.getElementById("inScriptName");
+        const codeEl = document.getElementById("inScriptCode");
+        const name = nameEl.value.trim();
+        const code = codeEl.value;
+        if (!name || !code.trim()) return;
+
+        scripts.unshift({ id: "sc_" + Date.now(), name, code });
+        nameEl.value = "";
+        codeEl.value = "";
+        closeModal();
+        renderScripts();
+        await pushScripts();
+      }
+    };
+
+    (async function init() {
+      renderScripts();
+      await loadApks();
+      renderApks();
+      if (FIREBASE_DB_URL.trim()) {
+        await pullScripts();
+        if (scripts.length > 0) await pushScripts();
+        setInterval(pullScripts, 4000);
+      }
+    })();
+  </script>
+</body>
+</html>
