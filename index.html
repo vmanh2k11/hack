@@ -169,8 +169,8 @@
       min-height: 360px;
     }
 
-    /* Danh sách APK */
-    .apk-item {
+    /* Danh sách Link (tab APP) */
+    .link-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -181,8 +181,8 @@
       border: 1px solid #1e293b;
       border-radius: 10px;
     }
-    .apk-name { font-size: 15px; font-weight: 700; color: #38bdf8; word-break: break-word; }
-    .apk-sub { font-size: 12px; color: #64748b; margin-top: 3px; word-break: break-all; }
+    .link-name { font-size: 15px; font-weight: 700; color: #38bdf8; word-break: break-word; }
+    .link-url { font-size: 12px; color: #94a3b8; margin-top: 3px; word-break: break-all; }
 
     /* Danh sách Script: bấm vào tên hiện code */
     .script-item {
@@ -242,8 +242,11 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
     }
-    .btn-dl { background: #0284c7; color: #fff; }
+    .btn-open { background: #0284c7; color: #fff; }
     .btn-copy { background: #2563eb; color: #fff; }
     .btn-del { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
     .empty { text-align: center; color: #64748b; padding: 60px 14px; font-size: 14px; }
@@ -349,19 +352,19 @@
     </div>
   </div>
 
-  <!-- MODAL THÊM APP HOẶC SCRIPT -->
+  <!-- MODAL THÊM LINK HOẶC SCRIPT -->
   <div id="backdrop" class="backdrop">
     <div class="modal">
       <h3 id="modalTitle" class="modal-title">Thêm Script</h3>
 
       <div id="fieldsScript">
         <input id="inScriptName" type="text" placeholder="Đặt tên Script..." />
-        <textarea id="inScriptCode" placeholder="Ghi code bên dưới..."></textarea>
+        <textarea id="inScriptCode" placeholder="Ghi script..."></textarea>
       </div>
 
       <div id="fieldsApp" style="display:none;">
-        <input id="inAppName" type="text" placeholder="Đặt tên App..." />
-        <input id="inAppFile" type="file" accept=".apk,application/vnd.android.package-archive" />
+        <input id="inLinkName" type="text" placeholder="Đặt tên " />
+        <input id="inLinkUrl" type="url" placeholder="Dán đường link " />
       </div>
 
       <div class="modal-foot">
@@ -387,16 +390,18 @@
   <script>
     // =========================================================================
     // CẤU HÌNH FIREBASE & MẬT KHẨU QUYỀN ADMIN (CHỈ ĐỂ MỞ KHÓA NÚT XÓA)
-  const FIREBASE_DB_URL = "https://goc-bi-mat-default-rtdb.firebaseio.com";
-const ROOM_ID = "vmanh2k11";
-const ADMIN_PASS = "vmanh2k11";
+    const FIREBASE_DB_URL = "https://goc-bi-mat-default-rtdb.firebaseio.com";
+    const ROOM_ID = "vmanh2k11";
+    const ADMIN_PASS = "vmanh2k11";
     // =========================================================================
 
     const SCRIPTS_STORAGE = "vault_tab_scripts_v1";
+    const LINKS_STORAGE = "vault_tab_links_v1";
+
     let currentTab = "script";
     let isAdmin = false;
     let scripts = JSON.parse(localStorage.getItem(SCRIPTS_STORAGE) || "[]");
-    let apks = [];
+    let links = JSON.parse(localStorage.getItem(LINKS_STORAGE) || "[]");
     let openedScriptIds = new Set();
 
     const adminToggleBtn = document.getElementById("adminToggleBtn");
@@ -414,7 +419,14 @@ const ADMIN_PASS = "vmanh2k11";
     const syncText = document.getElementById("syncText");
 
     function escapeHtml(s) {
-      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function normalizeUrl(u) {
+      const trimmed = u.trim();
+      if (!trimmed) return "";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
     }
 
     function updateAdminUI() {
@@ -426,7 +438,7 @@ const ADMIN_PASS = "vmanh2k11";
         adminToggleBtn.textContent = "🔒 Admin";
       }
       renderScripts();
-      renderApks();
+      renderLinks();
     }
 
     adminToggleBtn.onclick = () => {
@@ -474,20 +486,21 @@ const ADMIN_PASS = "vmanh2k11";
     btnSelectScript.onclick = () => switchTab("script");
     btnSelectApp.onclick = () => switchTab("app");
 
-    // --- FIREBASE ĐỒNG BỘ SCRIPT ---
+    // --- FIREBASE ĐỒNG BỘ CẢ SCRIPT VÀ LINK ---
     function dbUrl() {
       const base = FIREBASE_DB_URL.trim().replace(/\/+$/, "");
-      return `${base}/vault_tabs/${ROOM_ID}/scripts.json`;
+      return `${base}/vault_tabs/${ROOM_ID}.json`;
     }
 
-    async function pushScripts() {
+    async function syncPush() {
       localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
+      localStorage.setItem(LINKS_STORAGE, JSON.stringify(links));
       if (!FIREBASE_DB_URL.trim()) return;
       try {
         await fetch(dbUrl(), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(scripts)
+          body: JSON.stringify({ scripts, links })
         });
         syncDot.classList.add("on");
         syncText.textContent = "Online";
@@ -497,16 +510,23 @@ const ADMIN_PASS = "vmanh2k11";
       }
     }
 
-    async function pullScripts() {
+    async function syncPull() {
       if (!FIREBASE_DB_URL.trim()) return;
       try {
         const res = await fetch(dbUrl());
         if (!res.ok) throw new Error();
         const data = await res.json();
-        if (Array.isArray(data)) {
-          scripts = data;
-          localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.scripts)) {
+            scripts = data.scripts;
+            localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
+          }
+          if (Array.isArray(data.links)) {
+            links = data.links;
+            localStorage.setItem(LINKS_STORAGE, JSON.stringify(links));
+          }
           renderScripts();
+          renderLinks();
         }
         syncDot.classList.add("on");
         syncText.textContent = "Online";
@@ -514,28 +534,6 @@ const ADMIN_PASS = "vmanh2k11";
         syncDot.classList.remove("on");
         syncText.textContent = "Lỗi Firebase";
       }
-    }
-
-    // --- INDEXEDDB LƯU FILE APK ---
-    function openApkDb() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open("VaultTabApkDB", 1);
-        req.onupgradeneeded = () => req.result.createObjectStore("files", { keyPath: "id" });
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function loadApks() {
-      const db = await openApkDb();
-      return new Promise((resolve) => {
-        const tx = db.transaction("files", "readonly");
-        const req = tx.objectStore("files").getAll();
-        req.onsuccess = () => {
-          apks = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
-          resolve();
-        };
-      });
     }
 
     function renderScripts() {
@@ -569,24 +567,24 @@ const ADMIN_PASS = "vmanh2k11";
       }).join("");
     }
 
-    function renderApks() {
-      cntApp.textContent = apks.length;
-      if (apks.length === 0) {
-        panelApp.innerHTML = `<div class="empty">Chưa có file APK nào. Bấm + để thêm.</div>`;
+    function renderLinks() {
+      cntApp.textContent = links.length;
+      if (links.length === 0) {
+        panelApp.innerHTML = `<div class="empty">Chưa có link nào. Bấm + để thêm.</div>`;
         return;
       }
-      panelApp.innerHTML = apks.map(item => {
+      panelApp.innerHTML = links.map(item => {
         const delBtn = isAdmin
-          ? `<button class="btn btn-del" type="button" onclick="deleteApk('${item.id}')">Xóa</button>`
+          ? `<button class="btn btn-del" type="button" onclick="deleteLink('${item.id}')">Xóa</button>`
           : "";
         return `
-          <div class="apk-item">
+          <div class="link-item">
             <div>
-              <div class="apk-name">${escapeHtml(item.name)}</div>
-              <div class="apk-sub">${escapeHtml(item.fileName)} • ${(item.size / (1024 * 1024)).toFixed(2)} MB</div>
+              <div class="link-name">${escapeHtml(item.name)}</div>
+              <div class="link-url">${escapeHtml(item.url)}</div>
             </div>
             <div class="actions">
-              <button class="btn btn-dl" type="button" onclick="downloadApk('${item.id}')">Tải</button>
+              <a class="btn btn-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">Mở link</a>
               ${delBtn}
             </div>
           </div>
@@ -611,29 +609,14 @@ const ADMIN_PASS = "vmanh2k11";
       scripts = scripts.filter(x => x.id !== id);
       openedScriptIds.delete(id);
       renderScripts();
-      await pushScripts();
+      await syncPush();
     };
 
-    window.downloadApk = function(id) {
-      const item = apks.find(x => x.id === id);
-      if (!item) return;
-      const url = URL.createObjectURL(item.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = item.fileName || (item.name + ".apk");
-      a.click();
-      URL.revokeObjectURL(url);
-    };
-
-    window.deleteApk = async function(id) {
+    window.deleteLink = async function(id) {
       if (!isAdmin) return;
-      const db = await openApkDb();
-      const tx = db.transaction("files", "readwrite");
-      tx.objectStore("files").delete(id);
-      tx.oncomplete = async () => {
-        await loadApks();
-        renderApks();
-      };
+      links = links.filter(x => x.id !== id);
+      renderLinks();
+      await syncPush();
     };
 
     // --- MODAL THÊM ---
@@ -644,7 +627,7 @@ const ADMIN_PASS = "vmanh2k11";
 
     document.getElementById("btnAdd").onclick = () => {
       if (currentTab === "app") {
-        modalTitle.textContent = "Thêm App APK";
+        modalTitle.textContent = "Thêm Link";
         fieldsApp.style.display = "block";
         fieldsScript.style.display = "none";
       } else {
@@ -664,29 +647,18 @@ const ADMIN_PASS = "vmanh2k11";
 
     document.getElementById("btnSave").onclick = async () => {
       if (currentTab === "app") {
-        const nameEl = document.getElementById("inAppName");
-        const fileEl = document.getElementById("inAppFile");
-        const file = fileEl.files[0];
-        if (!file) return;
-        const appName = nameEl.value.trim() || file.name.replace(/\.apk$/i, "");
+        const nameEl = document.getElementById("inLinkName");
+        const urlEl = document.getElementById("inLinkUrl");
+        const rawUrl = normalizeUrl(urlEl.value);
+        if (!rawUrl) return;
+        const linkName = nameEl.value.trim() || rawUrl;
 
-        const db = await openApkDb();
-        const tx = db.transaction("files", "readwrite");
-        tx.objectStore("files").put({
-          id: "apk_" + Date.now(),
-          name: appName,
-          fileName: file.name,
-          size: file.size,
-          blob: file,
-          createdAt: Date.now()
-        });
-        tx.oncomplete = async () => {
-          nameEl.value = "";
-          fileEl.value = "";
-          closeModal();
-          await loadApks();
-          renderApks();
-        };
+        links.unshift({ id: "lnk_" + Date.now(), name: linkName, url: rawUrl });
+        nameEl.value = "";
+        urlEl.value = "";
+        closeModal();
+        renderLinks();
+        await syncPush();
       } else {
         const nameEl = document.getElementById("inScriptName");
         const codeEl = document.getElementById("inScriptCode");
@@ -699,18 +671,17 @@ const ADMIN_PASS = "vmanh2k11";
         codeEl.value = "";
         closeModal();
         renderScripts();
-        await pushScripts();
+        await syncPush();
       }
     };
 
     (async function init() {
       renderScripts();
-      await loadApks();
-      renderApks();
+      renderLinks();
       if (FIREBASE_DB_URL.trim()) {
-        await pullScripts();
-        if (scripts.length > 0) await pushScripts();
-        setInterval(pullScripts, 4000);
+        await syncPull();
+        if (scripts.length > 0 || links.length > 0) await syncPush();
+        setInterval(syncPull, 4000);
       }
     })();
   </script>
