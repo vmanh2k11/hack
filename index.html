@@ -60,13 +60,19 @@
       z-index: -1;
     }
 
-    /* Thanh trạng thái & nút Admin trên cùng */
+    /* Thanh trạng thái & nút Admin + Join SV trên cùng */
     .status-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
       margin-bottom: 10px;
+    }
+    .top-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .admin-btn {
       padding: 5px 11px;
@@ -84,6 +90,28 @@
     .admin-btn.unlocked {
       background: rgba(218, 37, 29, 0.22);
       border-color: #ffcd00;
+      color: #ffcd00;
+    }
+    .join-sv-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid #22c55e;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .join-sv-btn:hover {
+      background: rgba(34, 197, 94, 0.25);
+    }
+    .join-sv-btn.edit-ready {
+      border-color: #ffcd00;
+      background: rgba(255, 205, 0, 0.14);
       color: #ffcd00;
     }
     .sync-bar {
@@ -251,7 +279,7 @@
     .btn-del { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
     .empty { text-align: center; color: #64748b; padding: 60px 14px; font-size: 14px; }
 
-    /* Modal thêm mới & Modal Admin */
+    /* Modal thêm mới & Modal Admin & Modal Join SV */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -318,14 +346,17 @@
     }
     .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
     .btn-cancel { background: #1e293b; color: #cbd5e1; padding: 9px 14px; }
-    .btn-save { background: #da251d; color: #ffcd00; border: 1px solid #ffcd00; padding: 9px 16px; }
+    .btn-save { background: #da251d; color: #000000; border: 1px solid #f0f0f0; padding: 9px 16px; }
     .err-msg { color: #f87171; font-size: 12px; margin: -4px 0 10px; display: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="status-row">
-      <button id="adminToggleBtn" class="admin-btn" type="button">🔒 Admin</button>
+      <div class="top-left-group">
+        <button id="adminToggleBtn" class="admin-btn" type="button">🔒 Admin</button>
+        <button id="joinSvBtn" class="join-sv-btn" type="button">🚀 Join SVV</button>
+      </div>
       <div class="sync-bar">
         <span id="syncDot" class="dot"></span>
         <span id="syncText">Offline</span>
@@ -382,14 +413,26 @@
       <div id="adminErr" class="err-msg">Sai mật khẩu Admin!</div>
       <div class="modal-foot">
         <button id="btnAdminCancel" class="btn btn-cancel" type="button">Hủy</button>
-        <button id="btnAdminLogin" class="btn btn-save" type="button">Mở khóa xóa</button>
+        <button id="btnAdminLogin" class="btn btn-save" type="button">Mở khóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NHẬP LINK JOIN SV (CHỈ HIỆN KHI BẬT QUYỀN ADMIN) -->
+  <div id="joinSvBackdrop" class="backdrop">
+    <div class="modal" style="max-width:420px;">
+      <h3 class="modal-title" style="color:#ffcd00;">Cài đặt link Join SV</h3>
+      <input id="inJoinSvUrl" type="url" placeholder="Dán link server vào đây..." />
+      <div class="modal-foot">
+        <button id="btnJoinSvCancel" class="btn btn-cancel" type="button">Hủy</button>
+        <button id="btnJoinSvSave" class="btn btn-save" type="button">Lưu link</button>
       </div>
     </div>
   </div>
 
   <script>
     // =========================================================================
-    // CẤU HÌNH FIREBASE & MẬT KHẨU QUYỀN ADMIN (CHỈ ĐỂ MỞ KHÓA NÚT XÓA)
+    // CẤU HÌNH FIREBASE & MẬT KHẨU QUYỀN ADMIN
     const FIREBASE_DB_URL = "https://goc-bi-mat-default-rtdb.firebaseio.com";
     const ROOM_ID = "vmanh2k11";
     const ADMIN_PASS = "vmanh2k11";
@@ -397,17 +440,23 @@
 
     const SCRIPTS_STORAGE = "vault_tab_scripts_v1";
     const LINKS_STORAGE = "vault_tab_links_v1";
+    const JOINSV_STORAGE = "vault_tab_joinsv_v1";
 
     let currentTab = "script";
     let isAdmin = false;
     let scripts = JSON.parse(localStorage.getItem(SCRIPTS_STORAGE) || "[]");
     let links = JSON.parse(localStorage.getItem(LINKS_STORAGE) || "[]");
+    let joinSvUrl = localStorage.getItem(JOINSV_STORAGE) || "";
     let openedScriptIds = new Set();
 
     const adminToggleBtn = document.getElementById("adminToggleBtn");
     const adminBackdrop = document.getElementById("adminBackdrop");
     const inAdminPass = document.getElementById("inAdminPass");
     const adminErr = document.getElementById("adminErr");
+
+    const joinSvBtn = document.getElementById("joinSvBtn");
+    const joinSvBackdrop = document.getElementById("joinSvBackdrop");
+    const inJoinSvUrl = document.getElementById("inJoinSvUrl");
 
     const btnSelectApp = document.getElementById("btnSelectApp");
     const btnSelectScript = document.getElementById("btnSelectScript");
@@ -432,15 +481,48 @@
     function updateAdminUI() {
       if (isAdmin) {
         adminToggleBtn.classList.add("unlocked");
-        adminToggleBtn.textContent = "🔓 Admin (Đang mở xóa)";
+        adminToggleBtn.textContent = "🔓 Admin (Đang mở)";
+        joinSvBtn.classList.add("edit-ready");
+        joinSvBtn.textContent = "✏️ Join SV";
       } else {
         adminToggleBtn.classList.remove("unlocked");
         adminToggleBtn.textContent = "🔒 Admin";
+        joinSvBtn.classList.remove("edit-ready");
+        joinSvBtn.textContent = "🚀 Join SVV";
       }
       renderScripts();
       renderLinks();
     }
 
+    // --- XỬ LÝ NÚT JOIN SV ---
+    joinSvBtn.onclick = () => {
+      if (isAdmin) {
+        inJoinSvUrl.value = joinSvUrl;
+        joinSvBackdrop.classList.add("show");
+        setTimeout(() => inJoinSvUrl.focus(), 50);
+      } else {
+        if (!joinSvUrl.trim()) {
+          alert("Chưa có link Join SV! Bật quyền Admin để nhập link trước.");
+          return;
+        }
+        window.open(joinSvUrl, "_blank", "noopener");
+      }
+    };
+
+    document.getElementById("btnJoinSvSave").onclick = async () => {
+      joinSvUrl = normalizeUrl(inJoinSvUrl.value);
+      localStorage.setItem(JOINSV_STORAGE, joinSvUrl);
+      joinSvBackdrop.classList.remove("show");
+      await syncPush();
+    };
+
+    document.getElementById("btnJoinSvCancel").onclick = () => joinSvBackdrop.classList.remove("show");
+    joinSvBackdrop.onclick = (e) => { if (e.target === joinSvBackdrop) joinSvBackdrop.classList.remove("show"); };
+    inJoinSvUrl.onkeydown = (e) => {
+      if (e.key === "Enter") document.getElementById("btnJoinSvSave").click();
+    };
+
+    // --- XỬ LÝ QUYỀN ADMIN ---
     adminToggleBtn.onclick = () => {
       if (isAdmin) {
         isAdmin = false;
@@ -486,7 +568,7 @@
     btnSelectScript.onclick = () => switchTab("script");
     btnSelectApp.onclick = () => switchTab("app");
 
-    // --- FIREBASE ĐỒNG BỘ CẢ SCRIPT VÀ LINK ---
+    // --- FIREBASE ĐỒNG BỘ SCRIPT, LINK VÀ JOIN SV ---
     function dbUrl() {
       const base = FIREBASE_DB_URL.trim().replace(/\/+$/, "");
       return `${base}/vault_tabs/${ROOM_ID}.json`;
@@ -495,12 +577,13 @@
     async function syncPush() {
       localStorage.setItem(SCRIPTS_STORAGE, JSON.stringify(scripts));
       localStorage.setItem(LINKS_STORAGE, JSON.stringify(links));
+      localStorage.setItem(JOINSV_STORAGE, joinSvUrl);
       if (!FIREBASE_DB_URL.trim()) return;
       try {
         await fetch(dbUrl(), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scripts, links })
+          body: JSON.stringify({ scripts, links, joinSvUrl })
         });
         syncDot.classList.add("on");
         syncText.textContent = "Online";
@@ -524,6 +607,10 @@
           if (Array.isArray(data.links)) {
             links = data.links;
             localStorage.setItem(LINKS_STORAGE, JSON.stringify(links));
+          }
+          if (typeof data.joinSvUrl === "string") {
+            joinSvUrl = data.joinSvUrl;
+            localStorage.setItem(JOINSV_STORAGE, joinSvUrl);
           }
           renderScripts();
           renderLinks();
@@ -680,7 +767,7 @@
       renderLinks();
       if (FIREBASE_DB_URL.trim()) {
         await syncPull();
-        if (scripts.length > 0 || links.length > 0) await syncPush();
+        if (scripts.length > 0 || links.length > 0 || joinSvUrl) await syncPush();
         setInterval(syncPull, 4000);
       }
     })();
